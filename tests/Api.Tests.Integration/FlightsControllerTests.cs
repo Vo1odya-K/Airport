@@ -7,6 +7,7 @@ using Microsoft.EntityFrameworkCore;
 using Tests.Common;
 using Tests.Data.Flights;
 using Xunit;
+using Domain.FlightCategories;
 
 namespace Api.Tests.Integration;
 
@@ -16,44 +17,110 @@ public class FlightsControllerTests(IntegrationTestWebFactory factory) : BaseInt
     private readonly Flight _secondTestFlight = FlightsTestData.SecondTestFlight();
     private readonly string _flightsRoute = "flights";
     private readonly string _longDestination = new('A', 200);
+    private readonly FlightCategory _testCategory = FlightCategory.New(FlightCategoryId.New(), "International");
 
     [Fact]
     public async Task ShouldCreateFlight()
     {
-        var request = new CreateFlightDto(_firstTestFlight.FlightNumber, _firstTestFlight.Destination, _firstTestFlight.DepartureTime, _firstTestFlight.SeatsCount, _firstTestFlight.Status);
+        var request = new CreateFlightDto(
+            _firstTestFlight.FlightNumber,
+            _firstTestFlight.Destination,
+            _firstTestFlight.DepartureTime,
+            _firstTestFlight.SeatsCount,
+            _firstTestFlight.Status,
+            "Test international flight",
+            "Test flight description",
+            new[] { _testCategory.Id.Value },
+            new FlightAttributesDto(
+                "A",
+                "12",
+                "Boeing 737"));
 
-        var response = await Client.PostAsJsonAsync(_flightsRoute, request);
+        var response = await Client.PostAsJsonAsync(
+            _flightsRoute,
+            request);
 
         response.IsSuccessStatusCode.Should().BeTrue();
-        var responseDto = await response.Content.ReadFromJsonAsync<FlightDto>();
+
+        var responseDto = await response.Content
+            .ReadFromJsonAsync<FlightDto>();
+
         responseDto.Should().NotBeNull();
 
-        var dbFlight = await Context.Flights.FirstOrDefaultAsync(x => x.Id == new FlightId(responseDto.Id));
+        var dbFlight = await Context.Flights
+            .Include(x => x.CategoryLinks)
+            .FirstOrDefaultAsync(
+                x => x.Id == new FlightId(responseDto!.Id));
+
         dbFlight.Should().NotBeNull();
-        dbFlight.FlightNumber.Should().Be(_firstTestFlight.FlightNumber);
+
+        dbFlight!.FlightNumber.Should()
+            .Be(_firstTestFlight.FlightNumber);
+
+        dbFlight.Title.Should()
+            .Be(request.Title);
+
+        dbFlight.Description.Should()
+            .Be(request.Description);
+
+        dbFlight.Attributes.Terminal.Should()
+            .Be("A");
+
+        dbFlight.Attributes.Gate.Should()
+            .Be("12");
+
+        dbFlight.Attributes.AircraftModel.Should()
+            .Be("Boeing 737");
+
+        dbFlight.CategoryLinks.Should()
+            .ContainSingle(x => x.CategoryId == _testCategory.Id);
     }
 
     [Fact]
     public async Task ShouldNotCreateFlightBecauseFlightNumberAlreadyTaken()
     {
-        var request = new CreateFlightDto(_secondTestFlight.FlightNumber, _longDestination, DateTime.UtcNow.AddDays(5), 120, FlightStatus.Delayed);
+        var request = new CreateFlightDto(
+            _secondTestFlight.FlightNumber,
+            _longDestination,
+            DateTime.UtcNow.AddDays(5),
+            120,
+            FlightStatus.Delayed,
+            "Duplicate number test",
+            "Test flight description",
+            new[] { _testCategory.Id.Value });
 
-        var response = await Client.PostAsJsonAsync(_flightsRoute, request);
+        var response = await Client.PostAsJsonAsync(
+            _flightsRoute,
+            request);
 
         response.IsSuccessStatusCode.Should().BeFalse();
-        response.StatusCode.Should().Be(HttpStatusCode.Conflict);
+
+        response.StatusCode.Should()
+            .Be(HttpStatusCode.Conflict);
     }
 
     [Fact]
     public async Task ShouldNotCreateFlightBecauseRequestIsInvalid()
     {
-        var invalidRequest = new CreateFlightDto("", "Short", DateTime.UtcNow.AddDays(1), -10, FlightStatus.Scheduled);
+        var invalidRequest = new CreateFlightDto(
+            "",
+            "",
+            DateTime.UtcNow.AddDays(1),
+            -10,
+            FlightStatus.Scheduled,
+            "",
+            "",
+            Array.Empty<Guid>());
 
-        var response = await Client.PostAsJsonAsync(_flightsRoute, invalidRequest);
+        var response = await Client.PostAsJsonAsync(
+            _flightsRoute,
+            invalidRequest);
 
-        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        
+        response.StatusCode.Should()
+            .Be(HttpStatusCode.BadRequest);
+
         var count = await Context.Flights.CountAsync();
+
         count.Should().Be(1);
     }
 
@@ -114,15 +181,28 @@ public class FlightsControllerTests(IntegrationTestWebFactory factory) : BaseInt
 
     public async Task InitializeAsync()
     {
+        await Context.FlightCategories.AddAsync(_testCategory);
+
         await Context.Flights.AddAsync(_secondTestFlight);
+
         await Context.SaveChangesAsync();
+
         Context.ChangeTracker.Clear();
     }
 
     public async Task DisposeAsync()
     {
         Context.Flights.RemoveRange(Context.Flights);
+
         await Context.SaveChangesAsync();
+
+        Context.ChangeTracker.Clear();
+
+        Context.FlightCategories.RemoveRange(
+            Context.FlightCategories);
+
+        await Context.SaveChangesAsync();
+
         Context.ChangeTracker.Clear();
     }
 }

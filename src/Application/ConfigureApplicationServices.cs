@@ -3,6 +3,7 @@ using Application.Common.Behaviours;
 using FluentValidation;
 using MediatR;
 using Microsoft.Extensions.DependencyInjection;
+using Application.Flights.Services;
 
 namespace Application;
 
@@ -17,5 +18,7 @@ public static class ConfigureApplicationServices
             cfg.RegisterServicesFromAssembly(Assembly.GetExecutingAssembly());
             cfg.AddOpenBehavior(typeof(ValidationBehaviour<,>));
         });
+        
+        services.AddScoped<FlightValidationService>();
     }
 }

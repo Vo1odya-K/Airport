@@ -59,4 +59,9 @@ public record UpdateFlightDto(
     string Destination,
     DateTime DepartureTime,
     int SeatsCount,
-    FlightStatus Status);
+    FlightStatus Status,
+    string Title,
+    string Description,
+    IReadOnlyList<Guid> CategoryIds,
+    FlightAttributesDto? Attributes = null,
+    Guid Id = default);

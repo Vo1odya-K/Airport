@@ -106,32 +106,37 @@ public class FlightsController(
                 error.ToObjectResult()));
     }
 
+    [HttpPut]
+    public Task<ActionResult<FlightDto>> UpdateFlight(
+        [FromBody] UpdateFlightDto request,
+        CancellationToken cancellationToken)
+    {
+        return ExecuteUpdate(
+            request.Id,
+            request,
+            cancellationToken);
+    }
+
     [HttpPut("{id:guid}")]
-    public async Task<ActionResult<FlightDto>> UpdateFlight(
+    public Task<ActionResult<FlightDto>> UpdateFlightById(
         Guid id,
         [FromBody] UpdateFlightDto request,
         CancellationToken cancellationToken)
     {
-        var command = new UpdateFlightCommand
+        if (request.Id != Guid.Empty && request.Id != id)
         {
-            FlightId = id,
-            FlightNumber = request.FlightNumber,
-            Destination = request.Destination,
-            DepartureTime = request.DepartureTime,
-            SeatsCount = request.SeatsCount,
-            Status = request.Status
-        };
+            ModelState.AddModelError(
+                nameof(request.Id),
+                "Body id must match route id.");
 
-        var result = await sender.Send(
-            command,
+            return Task.FromResult<ActionResult<FlightDto>>(
+                ValidationProblem(ModelState));
+        }
+
+        return ExecuteUpdate(
+            id,
+            request,
             cancellationToken);
-
-        return await result.Match<Task<ActionResult<FlightDto>>>(
-            async flight => await MapFlight(
-                flight,
-                cancellationToken),
-            error => Task.FromResult<ActionResult<FlightDto>>(
-                error.ToObjectResult()));
     }
 
     [HttpDelete("{id:guid}")]
@@ -151,6 +156,38 @@ public class FlightsController(
         return result.Match<IActionResult>(
             _ => NoContent(),
             error => error.ToObjectResult());
+    }
+
+    private async Task<ActionResult<FlightDto>> ExecuteUpdate(
+        Guid id,
+        UpdateFlightDto request,
+        CancellationToken cancellationToken)
+    {
+        var command = new UpdateFlightCommand
+        {
+            FlightId = id,
+            FlightNumber = request.FlightNumber,
+            Title = request.Title,
+            Description = request.Description,
+            Destination = request.Destination,
+            DepartureTime = request.DepartureTime,
+            SeatsCount = request.SeatsCount,
+            Status = request.Status,
+            CategoryIds = request.CategoryIds,
+            Attributes = request.Attributes?.ToDomainModel()
+                ?? FlightAttributes.Empty()
+        };
+
+        var result = await sender.Send(
+            command,
+            cancellationToken);
+
+        return await result.Match<Task<ActionResult<FlightDto>>>(
+            async flight => await MapFlight(
+                flight,
+                cancellationToken),
+            error => Task.FromResult<ActionResult<FlightDto>>(
+                error.ToObjectResult()));
     }
 
     private async Task<FlightDto> MapFlight(

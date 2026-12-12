@@ -1,71 +1,136 @@
-﻿using Application.Common.Interfaces.Repositories;
+﻿using Application.Common.Interfaces;
+using Application.Common.Interfaces.Repositories;
 using Application.Flights.Exceptions;
+using Application.Flights.Services;
+using Domain.FlightCategories;
 using Domain.Flights;
 using LanguageExt;
 using MediatR;
-using Unit = LanguageExt.Unit;
 
 namespace Application.Flights.Commands;
 
-public record UpdateFlightCommand : IRequest<Either<FlightException, Flight>>
+public record UpdateFlightCommand
+    : IRequest<Either<FlightException, Flight>>
 {
     public required Guid FlightId { get; init; }
+
     public required string FlightNumber { get; init; }
+    public required string Title { get; init; }
+    public required string Description { get; init; }
     public required string Destination { get; init; }
     public required DateTime DepartureTime { get; init; }
     public required int SeatsCount { get; init; }
     public required FlightStatus Status { get; init; }
+
+    public required IReadOnlyList<Guid> CategoryIds { get; init; }
+
+    public FlightAttributes Attributes { get; init; }
+        = FlightAttributes.Empty();
 }
 
-public class UpdateFlightCommandHandler(IFlightRepository flightRepository)
-    : IRequestHandler<UpdateFlightCommand, Either<FlightException, Flight>>
+public class UpdateFlightCommandHandler(
+    IFlightRepository flightRepository,
+    FlightValidationService validationService,
+    ITransactionService transactionService)
+    : IRequestHandler<
+        UpdateFlightCommand,
+        Either<FlightException, Flight>>
 {
     public async Task<Either<FlightException, Flight>> Handle(
         UpdateFlightCommand request,
         CancellationToken cancellationToken)
     {
         var flightId = new FlightId(request.FlightId);
-        var flight = await flightRepository.GetById(flightId, cancellationToken);
 
-        return await flight.MatchAsync(
-            f => CheckDuplicates(f.Id, request.FlightNumber, cancellationToken)
-                .BindAsync(_ => UpdateEntity(f, request, cancellationToken)),
-            () => new FlightNotFoundException(flightId));
+        try
+        {
+            return await transactionService
+                .Execute<FlightException, Flight>(
+                    () => UpdateFlight(
+                        flightId,
+                        request,
+                        cancellationToken),
+                    cancellationToken);
+        }
+        catch (Exception exception)
+            when (exception is not OperationCanceledException)
+        {
+            return new FlightUnhandledException(
+                flightId,
+                exception);
+        }
     }
 
-    private async Task<Either<FlightException, Unit>> CheckDuplicates(
-        FlightId currentFlightId,
-        string flightNumber,
+    private async Task<Either<FlightException, Flight>> UpdateFlight(
+        FlightId flightId,
+        UpdateFlightCommand request,
         CancellationToken cancellationToken)
     {
-        var flight = await flightRepository.GetByFlightNumber(flightNumber, cancellationToken);
+        var existingFlight = await flightRepository.GetById(
+            flightId,
+            cancellationToken);
 
-        return flight.Match<Either<FlightException, Unit>>(
-            f => f.Id == currentFlightId
-                ? Unit.Default
-                : new FlightAlreadyExistsException(f.Id, flightNumber),
-            () => Unit.Default);
+        return await existingFlight
+            .Match<Task<Either<FlightException, Flight>>>(
+                flight => ValidateAndUpdate(
+                    flight,
+                    request,
+                    cancellationToken),
+                () => Task.FromResult<Either<FlightException, Flight>>(
+                    new FlightNotFoundException(flightId)));
+    }
+
+    private async Task<Either<FlightException, Flight>>
+        ValidateAndUpdate(
+            Flight flight,
+            UpdateFlightCommand request,
+            CancellationToken cancellationToken)
+    {
+        var categoryIds = request.CategoryIds
+            .Select(id => new FlightCategoryId(id))
+            .Distinct()
+            .ToList();
+
+        return await validationService
+            .CheckFlightNumber(
+                flight.Id,
+                request.FlightNumber,
+                cancellationToken)
+            .BindAsync(_ => validationService.CheckTitle(
+                flight.Id,
+                request.Title,
+                cancellationToken))
+            .BindAsync(_ => validationService.CheckCategories(
+                flight.Id,
+                categoryIds,
+                cancellationToken))
+            .BindAsync(_ => UpdateEntity(
+                flight,
+                request,
+                categoryIds,
+                cancellationToken));
     }
 
     private async Task<Either<FlightException, Flight>> UpdateEntity(
         Flight flight,
         UpdateFlightCommand request,
+        IReadOnlyList<FlightCategoryId> categoryIds,
         CancellationToken cancellationToken)
     {
-        try
-        {
-            flight.UpdateDetails(
-                request.FlightNumber,
-                request.Destination,
-                request.DepartureTime,
-                request.SeatsCount,
-                request.Status);
+        flight.UpdateDetails(
+            request.FlightNumber,
+            request.Title,
+            request.Description,
+            request.Destination,
+            request.DepartureTime,
+            request.SeatsCount,
+            request.Status,
+            request.Attributes);
 
-            return await flightRepository.Update(flight, cancellationToken);
-        }
-        catch (Exception exception)
-        {
-            return new FlightUnhandledException(flight.Id, exception);
-        }
+        flight.SyncCategories(categoryIds);
+
+        return await flightRepository.Update(
+            flight,
+            cancellationToken);
     }
 }

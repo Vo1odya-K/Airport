@@ -7,6 +7,7 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
+using Infrastructure.Persistence.Services;
 
 namespace Infrastructure.Persistence;
 
@@ -31,6 +32,7 @@ public static class ConfigurePersistenceServices
             }));
 
         services.AddScoped<ApplicationDbContextInitialiser>();
+        services.AddScoped<ITransactionService, TransactionService>();
         services.AddRepositories();
     }
 

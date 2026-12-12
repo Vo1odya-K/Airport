@@ -1,4 +1,5 @@
-﻿using System.Net;
+﻿
+using System.Net;
 using System.Net.Http.Json;
 using Api.Dtos;
 using Domain.Flights;
@@ -127,42 +128,97 @@ public class FlightsControllerTests(IntegrationTestWebFactory factory) : BaseInt
     [Fact]
     public async Task ShouldNotUpdateFlightBecauseFlightNumberAlreadyTaken()
     {
-        var thirdFlight = Flight.New(FlightId.New(), "EF-789", _longDestination, DateTime.UtcNow.AddDays(3), 200, FlightStatus.Boarding);
+        var thirdFlight = Flight.New(
+            FlightId.New(),
+            "EF-789",
+            _longDestination,
+            DateTime.UtcNow.AddDays(3),
+            200,
+            FlightStatus.Boarding);
+
         await Context.Flights.AddAsync(thirdFlight);
         await Context.SaveChangesAsync();
         Context.ChangeTracker.Clear();
 
-        var updateDto = new UpdateFlightDto(_secondTestFlight.FlightNumber, _longDestination, DateTime.UtcNow.AddDays(4), 150, FlightStatus.Scheduled);
+        var updateDto = new UpdateFlightDto(
+            _secondTestFlight.FlightNumber,
+            "Berlin",
+            DateTime.UtcNow.AddDays(4),
+            150,
+            FlightStatus.Scheduled,
+            "Duplicate flight title",
+            "Duplicate flight description",
+            new[] { _testCategory.Id.Value },
+            new FlightAttributesDto(
+                "B",
+                "15",
+                "Airbus A320"),
+            thirdFlight.Id.Value);
 
-        var response = await Client.PutAsJsonAsync($"{_flightsRoute}/{thirdFlight.Id.Value}", updateDto);
+        var response = await Client.PutAsJsonAsync(
+            $"{_flightsRoute}/{thirdFlight.Id.Value}",
+            updateDto);
 
-        response.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        response.StatusCode.Should()
+            .Be(HttpStatusCode.Conflict);
 
-        var dbFlight2 = await Context.Flights.AsNoTracking().FirstOrDefaultAsync(x => x.Id == _secondTestFlight.Id);
-        var dbFlight3 = await Context.Flights.AsNoTracking().FirstOrDefaultAsync(x => x.Id == thirdFlight.Id);
+        Context.ChangeTracker.Clear();
 
-        dbFlight2?.FlightNumber.Should().Be(_secondTestFlight.FlightNumber);
-        dbFlight3?.FlightNumber.Should().Be(thirdFlight.FlightNumber);
+        var dbFlight2 = await Context.Flights
+            .AsNoTracking()
+            .FirstOrDefaultAsync(x => x.Id == _secondTestFlight.Id);
+
+        var dbFlight3 = await Context.Flights
+            .AsNoTracking()
+            .FirstOrDefaultAsync(x => x.Id == thirdFlight.Id);
+
+        dbFlight2?.FlightNumber.Should()
+            .Be(_secondTestFlight.FlightNumber);
+
+        dbFlight3?.FlightNumber.Should()
+            .Be(thirdFlight.FlightNumber);
     }
 
     [Fact]
     public async Task ShouldNotUpdateFlightBecauseFlightNotFound()
     {
         var nonExistentId = Guid.NewGuid();
-        var updateDto = new UpdateFlightDto("XX-999", _longDestination, DateTime.UtcNow.AddDays(2), 100, FlightStatus.Scheduled);
 
-        var response = await Client.PutAsJsonAsync($"{_flightsRoute}/{nonExistentId}", updateDto);
+        var updateDto = new UpdateFlightDto(
+            "XX-999",
+            "Berlin",
+            DateTime.UtcNow.AddDays(2),
+            100,
+            FlightStatus.Scheduled,
+            "Not found flight title",
+            "Not found flight description",
+            new[] { _testCategory.Id.Value },
+            new FlightAttributesDto(
+                "A",
+                "10",
+                "Boeing 737"),
+            nonExistentId);
 
-        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        var response = await Client.PutAsJsonAsync(
+            $"{_flightsRoute}/{nonExistentId}",
+            updateDto);
+
+        response.StatusCode.Should()
+            .Be(HttpStatusCode.NotFound);
     }
 
     [Fact]
     public async Task ShouldDeleteFlight()
     {
-        var response = await Client.DeleteAsync($"{_flightsRoute}/{_secondTestFlight.Id.Value}");
+        var response = await Client.DeleteAsync(
+            $"{_flightsRoute}/{_secondTestFlight.Id.Value}");
 
-        response.StatusCode.Should().Be(HttpStatusCode.NoContent);
-        var dbFlight = await Context.Flights.FirstOrDefaultAsync(x => x.Id == _secondTestFlight.Id);
+        response.StatusCode.Should()
+            .Be(HttpStatusCode.NoContent);
+
+        var dbFlight = await Context.Flights
+            .FirstOrDefaultAsync(x => x.Id == _secondTestFlight.Id);
+
         dbFlight.Should().BeNull();
     }
 
@@ -171,11 +227,15 @@ public class FlightsControllerTests(IntegrationTestWebFactory factory) : BaseInt
     {
         var nonExistentId = Guid.NewGuid();
 
-        var response = await Client.DeleteAsync($"{_flightsRoute}/{nonExistentId}");
+        var response = await Client.DeleteAsync(
+            $"{_flightsRoute}/{nonExistentId}");
 
-        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        response.StatusCode.Should()
+            .Be(HttpStatusCode.NotFound);
 
-        var dbFlight = await Context.Flights.FirstOrDefaultAsync(x => x.Id == _secondTestFlight.Id);
+        var dbFlight = await Context.Flights
+            .FirstOrDefaultAsync(x => x.Id == _secondTestFlight.Id);
+
         dbFlight.Should().NotBeNull();
     }
 

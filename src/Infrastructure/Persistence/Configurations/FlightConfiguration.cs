@@ -11,6 +11,7 @@ public class FlightConfiguration : IEntityTypeConfiguration<Flight>
         builder.ToTable("flights");
 
         builder.HasKey(x => x.Id);
+
         builder.Property(x => x.Id)
             .HasConversion(x => x.Value, x => new FlightId(x));
 
@@ -20,6 +21,17 @@ public class FlightConfiguration : IEntityTypeConfiguration<Flight>
 
         builder.HasIndex(x => x.FlightNumber)
             .IsUnique();
+
+        builder.Property(x => x.Title)
+            .IsRequired()
+            .HasMaxLength(255);
+
+        builder.HasIndex(x => x.Title)
+            .IsUnique();
+
+        builder.Property(x => x.Description)
+            .IsRequired()
+            .HasMaxLength(500);
 
         builder.Property(x => x.Destination)
             .IsRequired()
@@ -38,6 +50,34 @@ public class FlightConfiguration : IEntityTypeConfiguration<Flight>
 
         builder.Property(x => x.CreatedAt)
             .IsRequired()
-            .HasDefaultValueSql("timezone('utc', now())");
+            .HasDefaultValueSql("now()");
+
+        builder.Property(x => x.UpdatedAt)
+            .IsRequired(false);
+
+        builder.OwnsOne(x => x.Attributes, attributes =>
+        {
+            attributes.ToJson("attributes");
+
+            attributes.Property(x => x.Terminal)
+                .HasMaxLength(50);
+
+            attributes.Property(x => x.Gate)
+                .HasMaxLength(50);
+
+            attributes.Property(x => x.AircraftModel)
+                .HasMaxLength(100);
+        });
+
+        builder.Navigation(x => x.Attributes)
+            .IsRequired();
+
+        builder.Navigation(x => x.CategoryLinks)
+            .HasField("_categoryLinks")
+            .UsePropertyAccessMode(PropertyAccessMode.Field);
+
+        builder.Navigation(x => x.Images)
+            .HasField("_images")
+            .UsePropertyAccessMode(PropertyAccessMode.Field);
     }
 }

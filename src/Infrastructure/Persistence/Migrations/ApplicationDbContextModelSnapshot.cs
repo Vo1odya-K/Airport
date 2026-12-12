@@ -22,6 +22,76 @@ namespace Infrastructure.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Domain.FlightCategories.FlightCategory", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("name");
+
+                    b.HasKey("Id")
+                        .HasName("pk_flight_categories");
+
+                    b.HasIndex("Name")
+                        .IsUnique()
+                        .HasDatabaseName("ix_flight_categories_name");
+
+                    b.ToTable("flight_categories", (string)null);
+                });
+
+            modelBuilder.Entity("Domain.FlightCategoryLinks.FlightCategoryLink", b =>
+                {
+                    b.Property<Guid>("FlightId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("flight_id");
+
+                    b.Property<Guid>("CategoryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("category_id");
+
+                    b.HasKey("FlightId", "CategoryId")
+                        .HasName("pk_flight_category_links");
+
+                    b.HasIndex("CategoryId")
+                        .HasDatabaseName("ix_flight_category_links_category_id");
+
+                    b.ToTable("flight_category_links", (string)null);
+                });
+
+            modelBuilder.Entity("Domain.FlightImages.FlightImage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("FlightId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("flight_id");
+
+                    b.Property<string>("OriginalName")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("original_name");
+
+                    b.HasKey("Id")
+                        .HasName("pk_flight_images");
+
+                    b.HasIndex("FlightId")
+                        .HasDatabaseName("ix_flight_images_flight_id");
+
+                    b.ToTable("flight_images", (string)null);
+                });
+
             modelBuilder.Entity("Domain.Flights.Flight", b =>
                 {
                     b.Property<Guid>("Id")
@@ -32,11 +102,17 @@ namespace Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at")
-                        .HasDefaultValueSql("timezone('utc', now())");
+                        .HasDefaultValueSql("now()");
 
                     b.Property<DateTime>("DepartureTime")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("departure_time");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("description");
 
                     b.Property<string>("Destination")
                         .IsRequired()
@@ -60,6 +136,16 @@ namespace Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(50)")
                         .HasColumnName("status");
 
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("title");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
                     b.HasKey("Id")
                         .HasName("pk_flights");
 
@@ -67,7 +153,77 @@ namespace Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_flights_flight_number");
 
+                    b.HasIndex("Title")
+                        .IsUnique()
+                        .HasDatabaseName("ix_flights_title");
+
                     b.ToTable("flights", (string)null);
+                });
+
+            modelBuilder.Entity("Domain.FlightCategoryLinks.FlightCategoryLink", b =>
+                {
+                    b.HasOne("Domain.FlightCategories.FlightCategory", null)
+                        .WithMany()
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_flight_category_links_flight_categories_category_id");
+
+                    b.HasOne("Domain.Flights.Flight", null)
+                        .WithMany("CategoryLinks")
+                        .HasForeignKey("FlightId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_flight_category_links_flights_flight_id");
+                });
+
+            modelBuilder.Entity("Domain.FlightImages.FlightImage", b =>
+                {
+                    b.HasOne("Domain.Flights.Flight", null)
+                        .WithMany("Images")
+                        .HasForeignKey("FlightId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_flight_images_flights_flight_id");
+                });
+
+            modelBuilder.Entity("Domain.Flights.Flight", b =>
+                {
+                    b.OwnsOne("Domain.Flights.FlightAttributes", "Attributes", b1 =>
+                        {
+                            b1.Property<Guid>("FlightId");
+
+                            b1.Property<string>("AircraftModel")
+                                .HasMaxLength(100);
+
+                            b1.Property<string>("Gate")
+                                .HasMaxLength(50);
+
+                            b1.Property<string>("Terminal")
+                                .HasMaxLength(50);
+
+                            b1.HasKey("FlightId");
+
+                            b1.ToTable("flights");
+
+                            b1
+                                .ToJson("attributes")
+                                .HasColumnType("jsonb");
+
+                            b1.WithOwner()
+                                .HasForeignKey("FlightId")
+                                .HasConstraintName("fk_flights_flights_id");
+                        });
+
+                    b.Navigation("Attributes")
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Domain.Flights.Flight", b =>
+                {
+                    b.Navigation("CategoryLinks");
+
+                    b.Navigation("Images");
                 });
 #pragma warning restore 612, 618
         }

@@ -34,10 +34,23 @@ public static class ConfigurePersistenceServices
         services.AddRepositories();
     }
 
-private static void AddRepositories(this IServiceCollection services)
-{
-    services.AddScoped<FlightRepository>();
-    services.AddScoped<IFlightRepository>(provider => provider.GetRequiredService<FlightRepository>());
-    services.AddScoped<IFlightQueries>(provider => provider.GetRequiredService<FlightRepository>());
-}
+    private static void AddRepositories(
+        this IServiceCollection services)
+    {
+        services.AddScoped<FlightRepository>();
+
+        services.AddScoped<IFlightRepository>(
+            provider => provider.GetRequiredService<FlightRepository>());
+
+        services.AddScoped<IFlightQueries>(
+            provider => provider.GetRequiredService<FlightRepository>());
+
+        services.AddScoped<FlightCategoryRepository>();
+
+        services.AddScoped<IFlightCategoryRepository>(
+            provider => provider.GetRequiredService<FlightCategoryRepository>());
+
+        services.AddScoped<IFlightCategoryQueries>(
+            provider => provider.GetRequiredService<FlightCategoryRepository>());
+    }
 }

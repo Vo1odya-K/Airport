@@ -5,6 +5,8 @@ using Domain.FlightCategories;
 using Domain.Flights;
 using LanguageExt;
 using MediatR;
+using Application.Common.Interfaces;
+using Microsoft.Extensions.Logging;
 
 namespace Application.Flights.Commands;
 
@@ -27,7 +29,9 @@ public record CreateFlightCommand
 
 public class CreateFlightCommandHandler(
     IFlightRepository flightRepository,
-    FlightValidationService validationService)
+    FlightValidationService validationService,
+    INotificationService notificationService,
+    ILogger<CreateFlightCommandHandler> logger)
     : IRequestHandler<CreateFlightCommand, Either<FlightException, Flight>>
 {
     public async Task<Either<FlightException, Flight>> Handle(
@@ -89,8 +93,25 @@ public class CreateFlightCommandHandler(
             request.Attributes,
             categoryIds);
 
-        return await flightRepository.Add(
+        var createdFlight = await flightRepository.Add(
             flight,
             cancellationToken);
+
+        try
+        {
+            await notificationService.NotifyFlightCreated(
+                createdFlight,
+                cancellationToken);
+        }
+        catch (Exception exception)
+            when (exception is not OperationCanceledException)
+        {
+            logger.LogWarning(
+                exception,
+                "Failed to send notification for flight {FlightId}",
+                createdFlight.Id.Value);
+        }
+
+        return createdFlight;
     }
 }

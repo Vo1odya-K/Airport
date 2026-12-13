@@ -6,22 +6,25 @@ namespace Api.Modules.Errors;
 public static class FlightCategoryErrorFactory
 {
     public static ObjectResult ToObjectResult(
-        this FlightCategoryException error)
+        this FlightCategoryException exception)
     {
-        return new ObjectResult(error.Message)
+        return exception switch
         {
-            StatusCode = error switch
+            FlightCategoryAlreadyExistsException =>
+                new ConflictObjectResult(exception.Message),
+
+            FlightCategoryNotFoundException =>
+                new NotFoundObjectResult(exception.Message),
+
+            FlightCategoryUnhandledException =>
+                new ObjectResult("An unexpected error occurred.")
+                {
+                    StatusCode = StatusCodes.Status500InternalServerError
+                },
+
+            _ => new ObjectResult("An unexpected error occurred.")
             {
-                FlightCategoryAlreadyExistsException
-                    => StatusCodes.Status409Conflict,
-
-                FlightCategoryNotFoundException
-                    => StatusCodes.Status404NotFound,
-
-                FlightCategoryUnhandledException
-                    => StatusCodes.Status500InternalServerError,
-
-                _ => StatusCodes.Status500InternalServerError
+                StatusCode = StatusCodes.Status500InternalServerError
             }
         };
     }

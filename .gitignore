@@ -486,5 +486,9 @@ $RECYCLE.BIN/
 !.env.example
 uploads/
 
-# Uploaded files
-uploads/
+# Test results
+TestResults/
+coverage/
+
+# Local secrets
+appsettings.Local.json

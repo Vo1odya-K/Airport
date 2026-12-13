@@ -1,9 +1,9 @@
-﻿using Infrastructure.Persistence;
+﻿using Application.Common.Interfaces;
+using Infrastructure.Persistence;
+using Infrastructure.Services;
+using Infrastructure.Settings;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Infrastructure.Services;
-using Application.Common.Interfaces;
-
 
 namespace Infrastructure;
 
@@ -13,6 +13,10 @@ public static class ConfigureInfrastructureServices
         this IServiceCollection services,
         IConfiguration configuration)
     {
+        services.Configure<ApplicationSettings>(
+            configuration.GetSection(
+                ApplicationSettings.SectionName));
+
         services.AddPersistenceServices(configuration);
 
         services.AddScoped<

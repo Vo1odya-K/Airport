@@ -1,12 +1,14 @@
 ﻿using Application.Common.Interfaces;
+using Infrastructure.Settings;
+using Microsoft.Extensions.Options;
 
 namespace Infrastructure.Services;
 
-public class FileStorage : IFileStorage
+public class FileStorage(
+    IOptions<ApplicationSettings> settings) : IFileStorage
 {
-    private readonly string _rootPath = Path.Combine(
-        Directory.GetCurrentDirectory(),
-        "uploads");
+    private readonly string _rootPath = Path.GetFullPath(
+        settings.Value.UploadsPath);
 
     public async Task Save(
         string path,

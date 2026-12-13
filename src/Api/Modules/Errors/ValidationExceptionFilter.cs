@@ -19,7 +19,9 @@ public class ValidationExceptionFilter : IExceptionFilter
                 x => x.Key,
                 x => x.Select(e => e.ErrorMessage).ToArray());
 
-        context.Result = new BadRequestObjectResult(new ValidationProblemDetails(errors));
+        context.Result = new BadRequestObjectResult(
+            new ValidationProblemDetails(errors));
+
         context.ExceptionHandled = true;
     }
 }

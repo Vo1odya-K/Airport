@@ -1,5 +1,4 @@
-﻿
-using System.Net;
+﻿using System.Net;
 using System.Net.Http.Json;
 using Api.Dtos;
 using Domain.Flights;
@@ -23,6 +22,7 @@ public class FlightsControllerTests(IntegrationTestWebFactory factory) : BaseInt
     [Fact]
     public async Task ShouldCreateFlight()
     {
+        // Arrange
         var request = new CreateFlightDto(
             _firstTestFlight.FlightNumber,
             _firstTestFlight.Destination,
@@ -37,10 +37,12 @@ public class FlightsControllerTests(IntegrationTestWebFactory factory) : BaseInt
                 "12",
                 "Boeing 737"));
 
+        // Act
         var response = await Client.PostAsJsonAsync(
             _flightsRoute,
             request);
 
+        // Assert
         response.IsSuccessStatusCode.Should().BeTrue();
 
         var responseDto = await response.Content
@@ -80,6 +82,7 @@ public class FlightsControllerTests(IntegrationTestWebFactory factory) : BaseInt
     [Fact]
     public async Task ShouldNotCreateFlightBecauseFlightNumberAlreadyTaken()
     {
+        // Arrange
         var request = new CreateFlightDto(
             _secondTestFlight.FlightNumber,
             _longDestination,
@@ -90,10 +93,12 @@ public class FlightsControllerTests(IntegrationTestWebFactory factory) : BaseInt
             "Test flight description",
             new[] { _testCategory.Id.Value });
 
+        // Act
         var response = await Client.PostAsJsonAsync(
             _flightsRoute,
             request);
 
+        // Assert
         response.IsSuccessStatusCode.Should().BeFalse();
 
         response.StatusCode.Should()
@@ -103,6 +108,7 @@ public class FlightsControllerTests(IntegrationTestWebFactory factory) : BaseInt
     [Fact]
     public async Task ShouldNotCreateFlightBecauseRequestIsInvalid()
     {
+        // Arrange
         var invalidRequest = new CreateFlightDto(
             "",
             "",
@@ -113,10 +119,12 @@ public class FlightsControllerTests(IntegrationTestWebFactory factory) : BaseInt
             "",
             Array.Empty<Guid>());
 
+        // Act
         var response = await Client.PostAsJsonAsync(
             _flightsRoute,
             invalidRequest);
 
+        // Assert
         response.StatusCode.Should()
             .Be(HttpStatusCode.BadRequest);
 
@@ -128,6 +136,7 @@ public class FlightsControllerTests(IntegrationTestWebFactory factory) : BaseInt
     [Fact]
     public async Task ShouldNotUpdateFlightBecauseFlightNumberAlreadyTaken()
     {
+        // Arrange
         var thirdFlight = Flight.New(
             FlightId.New(),
             "EF-789",
@@ -155,10 +164,12 @@ public class FlightsControllerTests(IntegrationTestWebFactory factory) : BaseInt
                 "Airbus A320"),
             thirdFlight.Id.Value);
 
+        // Act
         var response = await Client.PutAsJsonAsync(
             $"{_flightsRoute}/{thirdFlight.Id.Value}",
             updateDto);
 
+        // Assert
         response.StatusCode.Should()
             .Be(HttpStatusCode.Conflict);
 
@@ -182,6 +193,7 @@ public class FlightsControllerTests(IntegrationTestWebFactory factory) : BaseInt
     [Fact]
     public async Task ShouldNotUpdateFlightBecauseFlightNotFound()
     {
+        // Arrange
         var nonExistentId = Guid.NewGuid();
 
         var updateDto = new UpdateFlightDto(
@@ -199,10 +211,12 @@ public class FlightsControllerTests(IntegrationTestWebFactory factory) : BaseInt
                 "Boeing 737"),
             nonExistentId);
 
+        // Act
         var response = await Client.PutAsJsonAsync(
             $"{_flightsRoute}/{nonExistentId}",
             updateDto);
 
+        // Assert
         response.StatusCode.Should()
             .Be(HttpStatusCode.NotFound);
     }
@@ -210,9 +224,14 @@ public class FlightsControllerTests(IntegrationTestWebFactory factory) : BaseInt
     [Fact]
     public async Task ShouldDeleteFlight()
     {
+        // Arrange
+        // The test flight is initialized in InitializeAsync.
+
+        // Act
         var response = await Client.DeleteAsync(
             $"{_flightsRoute}/{_secondTestFlight.Id.Value}");
 
+        // Assert
         response.StatusCode.Should()
             .Be(HttpStatusCode.NoContent);
 
@@ -225,11 +244,14 @@ public class FlightsControllerTests(IntegrationTestWebFactory factory) : BaseInt
     [Fact]
     public async Task ShouldNotDeleteFlightBecauseFlightNotFound()
     {
+        // Arrange
         var nonExistentId = Guid.NewGuid();
 
+        // Act
         var response = await Client.DeleteAsync(
             $"{_flightsRoute}/{nonExistentId}");
 
+        // Assert
         response.StatusCode.Should()
             .Be(HttpStatusCode.NotFound);
 
@@ -241,8 +263,9 @@ public class FlightsControllerTests(IntegrationTestWebFactory factory) : BaseInt
 
     public async Task InitializeAsync()
     {
+        // Arrange: prepare the database state before each test.
         ClearTestServices();
-        
+
         await Context.FlightCategories.AddAsync(_testCategory);
 
         await Context.Flights.AddAsync(_secondTestFlight);

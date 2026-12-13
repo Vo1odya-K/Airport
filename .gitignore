@@ -485,3 +485,6 @@ $RECYCLE.BIN/
 .env.*
 !.env.example
 uploads/
+
+# Uploaded files
+uploads/

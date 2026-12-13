@@ -15,7 +15,8 @@ public record FlightDto(
     DateTime? UpdatedAt,
     IReadOnlyList<Guid> CategoryIds,
     FlightAttributesDto Attributes,
-    IReadOnlyList<FlightCategoryDto> Categories)
+    IReadOnlyList<FlightCategoryDto> Categories,
+    IReadOnlyList<FlightImageDto> Images)
 {
     public static FlightDto FromDomainModel(Flight flight)
         => FromDomainModel(
@@ -39,8 +40,12 @@ public record FlightDto(
             flight.CategoryLinks
                 .Select(x => x.CategoryId.Value)
                 .ToList(),
-            FlightAttributesDto.FromDomainModel(flight.Attributes),
-            categories);
+            FlightAttributesDto.FromDomainModel(
+                flight.Attributes),
+            categories,
+            flight.Images
+                .Select(FlightImageDto.FromDomainModel)
+                .ToList());
 }
 
 public record CreateFlightDto(

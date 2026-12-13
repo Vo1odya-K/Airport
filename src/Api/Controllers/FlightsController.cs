@@ -157,6 +157,45 @@ public class FlightsController(
             _ => NoContent(),
             error => error.ToObjectResult());
     }
+    
+    [HttpPost("{id:guid}/images")]
+    [Consumes("multipart/form-data")]
+    [RequestSizeLimit(6 * 1024 * 1024)]
+    public async Task<ActionResult<FlightImageDto>> UploadImage(
+        Guid id,
+        IFormFile file,
+        CancellationToken cancellationToken)
+    {
+        if (file is null)
+        {
+            ModelState.AddModelError(
+                nameof(file),
+                "Image file is required.");
+
+            return ValidationProblem(ModelState);
+        }
+
+        await using var stream = file.OpenReadStream();
+
+        var command = new UploadFlightImageCommand
+        {
+            FlightId = id,
+            OriginalName = Path.GetFileName(
+                file.FileName.Replace('\\', '/')),
+            Content = stream,
+            Length = file.Length
+        };
+
+        var result = await sender.Send(
+            command,
+            cancellationToken);
+
+        return result.Match<ActionResult<FlightImageDto>>(
+            image => StatusCode(
+                StatusCodes.Status201Created,
+                FlightImageDto.FromDomainModel(image)),
+            error => error.ToObjectResult());
+    }
 
     private async Task<ActionResult<FlightDto>> ExecuteUpdate(
         Guid id,

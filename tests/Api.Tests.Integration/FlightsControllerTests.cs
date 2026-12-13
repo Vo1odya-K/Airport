@@ -241,6 +241,8 @@ public class FlightsControllerTests(IntegrationTestWebFactory factory) : BaseInt
 
     public async Task InitializeAsync()
     {
+        ClearTestServices();
+        
         await Context.FlightCategories.AddAsync(_testCategory);
 
         await Context.Flights.AddAsync(_secondTestFlight);
@@ -250,19 +252,6 @@ public class FlightsControllerTests(IntegrationTestWebFactory factory) : BaseInt
         Context.ChangeTracker.Clear();
     }
 
-    public async Task DisposeAsync()
-    {
-        Context.Flights.RemoveRange(Context.Flights);
-
-        await Context.SaveChangesAsync();
-
-        Context.ChangeTracker.Clear();
-
-        Context.FlightCategories.RemoveRange(
-            Context.FlightCategories);
-
-        await Context.SaveChangesAsync();
-
-        Context.ChangeTracker.Clear();
-    }
+    public Task DisposeAsync()
+        => CleanupAsync();
 }
